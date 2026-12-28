@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hosmate — Local Campus & Hostel Directory (Beta)</title>
+  <style>
+    :root {
+      --bg: #F2F4F3;
+      --surface: #FFFFFF;
+      --forest: #0E2823;
+      --forest-light: #1A3E36;
+      --mint: #E4F1EB;
+      --mint-text: #124E3E;
+      --amber: #FFF5E4;
+      --amber-text: #8A5A10;
+      --text: #141C1A;
+      --muted: #5F6F6A;
+      --border: #E0E7E4;
+      --radius: 18px;
+      --shadow: 0 6px 20px rgba(14, 40, 35, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 84px; }
+
+    /* Layout */
+    .app-shell { max-width: 960px; margin: 0 auto; padding: 16px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo-dot { width: 36px; height: 36px; border-radius: 12px; background: var(--forest); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 16px; }
+    .brand h1 { font-size: 18px; font-weight: 800; letter-spacing: -0.3px; }
+    .brand p { font-size: 12px; color: var(--muted); }
+    .beta-pill { background: var(--mint); color: var(--mint-text); font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 999px; }
+
+    /* Views */
+    .view { display: none; animation: fadeIn 0.2s ease; }
+    .view.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Hero Card */
+    .hero-card {
+      background: linear-gradient(135deg, var(--forest), var(--forest-light));
+      color: #fff; border-radius: 24px; padding: 20px; margin-bottom: 16px; box-shadow: var(--shadow);
+    }
+    .hero-card .tag { display: inline-block; background: rgba(255,255,255,0.14); padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; margin-bottom: 10px; }
+    .hero-card h2 { font-size: 22px; margin-bottom: 6px; letter-spacing: -0.4px; }
+    .hero-card p { font-size: 13px; color: rgba(255,255,255,0.8); line-height: 1.45; margin-bottom: 14px; }
+    .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn { border: none; border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; transition: 0.15s; }
+    .btn-white { background: #fff; color: var(--forest); }
+    .btn-ghost { background: rgba(255,255,255,0.14); color: #fff; }
+    .btn-forest { background: var(--forest); color: #fff; }
+    .btn-mint { background: var(--mint); color: var(--mint-text); }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-danger { background: #FEECEC; color: #A61B1B; }
+    .btn:active { transform: scale(0.98); }
+
+    /* Stats Row */
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    .stat-card { background: var(--surface); border-radius: 16px; padding: 14px; box-shadow: var(--shadow); }
+    .stat-card .num { font-size: 22px; font-weight: 800; color: var(--forest); }
+    .stat-card .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* Notice Banner */
+    .amber-box { background: var(--amber); color: var(--amber-text); border-radius: 14px; padding: 12px 14px; font-size: 12px; line-height: 1.45; margin-bottom: 16px; border: 1px solid #F3E0BD; }
+
+    /* Section Header */
+    .sec-head { display: flex; justify-content: space-between; align-items: center; margin: 16px 0 10px; }
+    .sec-head h3 { font-size: 15px; font-weight: 700; }
+    .sec-head button { background: none; border: none; color: var(--mint-text); font-size: 12px; font-weight: 700; cursor: pointer; }
+
+    /* Search & Pills */
+    .search-box { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; font-size: 14px; margin-bottom: 12px; outline: none; }
+    .search-box:focus { border-color: var(--forest); }
+    .pills { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; scrollbar-width: none; }
+    .pills::-webkit-scrollbar { display: none; }
+    .pill { background: var(--surface); border: 1px solid var(--border); color: var(--muted); padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+    .pill.active { background: var(--forest); color: #fff; border-color: var(--forest); }
+
+    /* Cards */
+    .card-list { display: grid; gap: 12px; }
+    .card { background: var(--surface); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); border: 1px solid rgba(14,40,35,0.04); }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+    .card-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .card-sub { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+    .badge-open { background: var(--mint); color: var(--mint-text); }
+    .badge-off { background: #EFEFEF; color: #666; }
+    .badge-verified { background: #E6F2FF; color: #0B5394; font-size: 10px; padding: 2px 7px; border-radius: 999px; font-weight: 700; }
+    .card-meta { font-size: 12px; color: var(--text); margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 8px 14px; }
+    .card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .rx-note { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+
+    /* Forms */
+    .form-grid { display: grid; gap: 10px; }
+    .form-grid label { font-size: 12px; font-weight: 600; color: var(--muted); display: block; margin-bottom: 4px; }
+    .form-grid input, .form-grid select, .form-grid textarea {
+      width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); font-size: 13px; background: #fff; outline: none;
+    }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* Bottom Nav */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--border);
+      display: flex; justify-content: center; gap: 6px; padding: 8px 12px; z-index: 50;
+    }
+    .nav-btn {
+      flex: 1; max-width: 180px; background: none; border: none; padding: 8px 6px; border-radius: 12px;
+      color: var(--muted); font-size: 11px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    .nav-btn.active { background: var(--mint); color: var(--forest); }
+    .nav-btn span.ico { font-size: 17px; }
+
+    /* Footer */
+    footer { margin-top: 26px; padding: 16px 4px; border-top: 1px solid var(--border); font-size: 11px; color: var(--muted); line-height: 1.5; }
+    footer strong { color: var(--text); }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%);
+      background: var(--forest); color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: 0.25s; z-index: 100;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(-6px); }
+
+    @media (max-width: 520px) {
+      .form-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <div class="brand">
+        <div class="logo-dot">H</div>
+        <div>
+          <h1>Hosmate</h1>
+          <p>Mulavoor & Campus Local Directory</p>
+        </div>
+      </div>
+      <span class="beta-pill">BETA</span>
+    </header>
+
+    <!-- HOME VIEW -->
+    <section id="view-home" class="view active">
+      <div class="hero-card">
+        <span class="tag">Hyperlocal • Zero Commission</span>
+        <h2>Find autos, bakeries & pharmacies near campus.</h2>
+        <p>Direct Call & WhatsApp directory for hostelers and locals. No middlemen, no prescription uploads stored on our servers.</p>
+        <div class="hero-actions">
+          <button class="btn btn-white" onclick="switchTab('directory')">Browse Directory</button>
+          <button class="btn btn-ghost" onclick="switchTab('manage')">+ Add / Update Listing</button>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card"><div class="num" id="stat-total">0</div><div class="lbl">Total Listings</div></div>
+        <div class="stat-card"><div class="num" id="stat-open">0</div><div class="lbl">Available / Open</div></div>
+        <div class="stat-card"><div class="num" id="stat-pharm">0</div><div class="lbl">Verified Pharmacies</div></div>
+      </div>
+
+      <div class="amber-box">
+        <strong>Beta Notice:</strong> Changes made in the <em>Manage</em> tab are currently saved in this browser (<code>localStorage</code>). Use <strong>Export JSON</strong> or edit <code>DEFAULT_LISTINGS</code> in GitHub to publish updates for everyone.
+      </div>
+
+      <div class="sec-head">
+        <h3>Quick Nearby</h3>
+        <button onclick="switchTab('directory')">See all →</button>
+      </div>
+      <div id="home-featured" class="card-list"></div>
+    </section>
+
+    <!-- DIRECTORY VIEW -->
+    <section id="view-directory" class="view">
+      <input id="search-input" class="search-box" type="search" placeholder="Search autos, bakeries, pharmacies, Mulavoor..." oninput="renderDirectory()" />
+      <div class="pills" id="category-pills">
+        <button class="pill active" onclick="setCategory('All', this)">All</button>
+        <button class="pill" onclick="setCategory('Auto / Cab', this)">Auto / Cab</button>
+        <button class="pill" onclick="setCategory('Pharmacy', this)">Pharmacy</button>
+        <button class="pill" onclick="setCategory('Bakery / Tea', this)">Bakery / Tea</button>
+        <button class="pill" onclick="setCategory('Essentials', this)">Essentials</button>
+      </div>
+      <div id="directory-list" class="card-list"></div>
+    </section>
+
+    <!-- TIMINGS VIEW -->
+    <section id="view-timings" class="view">
+      <div class="sec-head"><h3>Today's Timings & Availability</h3></div>
+      <div id="timings-list" class="card-list"></div>
+    </section>
+
+    <!-- MANAGE / BETA VIEW -->
+    <section id="view-manage" class="view">
+      <div class="card" style="margin-bottom: 14px;">
+        <h3 style="font-size:15px; margin-bottom:10px;" id="form-title">Add New Listing</h3>
+        <form id="listing-form" class="form-grid" onsubmit="saveListing(event)">
+          <input type="hidden" id="edit-id" />
+          <div class="form-row">
+            <div>
+              <label>Name *</label>
+              <input id="f-name" required placeholder="e.g., Rajan Auto / City Medicals" />
+            </div>
+            <div>
+              <label>Category *</label>
+              <select id="f-category">
+                <option value="Auto / Cab">Auto / Cab</option>
+                <option value="Pharmacy">Pharmacy</option>
+                <option value="Bakery / Tea">Bakery / Tea</option>
+                <option value="Essentials">Essentials</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div>
+              <label>Phone / WhatsApp (10 digits) *</label>
+              <input id="f-phone" required placeholder="e.g., 9876543210" />
+            </div>
+            <div>
+              <label>Status</label>
+              <select id="f-status">
+                <option value="Available">Available / Open</option>
+                <option value="Off Duty">Off Duty / Closed</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div>
+              <label>Location / Stand</label>
+              <input id="f-location" placeholder="e.g., College Gate, Mulavoor" />
+            </div>
+            <div>
+              <label>Timings</label>
+              <input id="f-hours" placeholder="e.g., 7:00 AM – 10:00 PM" />
+            </div>
+          </div>
+          <div>
+            <label>Notes (fare note, specialties, etc.)</label>
+            <input id="f-note" placeholder="e.g., Late-night hostel pickup / Fresh puffs at 4 PM" />
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <input type="checkbox" id="f-verified" style="width:auto;" />
+            <label for="f-verified" style="margin:0;">Mark as Verified (admin checked licence/contact privately)</label>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
+            <button type="submit" class="btn btn-forest">Save Listing</button>
+            <button type="button" class="btn btn-outline" onclick="resetForm()">Clear</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card" style="margin-bottom: 14px;">
+        <h3 style="font-size:15px; margin-bottom:8px;">Backup / Update Data</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-mint" onclick="exportJSON()">Export JSON</button>
+          <label class="btn btn-outline" style="cursor:pointer;">
+            Import JSON <input type="file" accept=".json" hidden onchange="importJSON(event)" />
+          </label>
+          <button class="btn btn-danger" onclick="resetDefaults()">Reset Defaults</button>
+        </div>
+      </div>
+
+      <div class="sec-head"><h3>Manage Existing Listings</h3></div>
+      <div id="manage-list" class="card-list"></div>
+    </section>
+
+    <footer>
+      <strong>Terms & Disclaimer:</strong> Hosmate is a community local directory only. We do not own vehicles, shops, or pharmacies, do not process payments, and do not store or sell medicines/prescriptions. Always share prescriptions directly with the pharmacy owner at your own discretion and carry the original prescription when buying.<br />
+      <strong>Privacy / Removal:</strong> Drivers and shop owners are listed with consent and may request edits or removal anytime.
+    </footer>
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="home" onclick="switchTab('home')"><span class="ico">🏠</span>Home</button>
+    <button class="nav-btn" data-tab="directory" onclick="switchTab('directory')"><span class="ico">🔎</span>Directory</button>
+    <button class="nav-btn" data-tab="timings" onclick="switchTab('timings')"><span class="ico">🕒</span>Timings</button>
+    <button class="nav-btn" data-tab="manage" onclick="switchTab('manage')"><span class="ico">⚙️</span>Manage</button>
+  </nav>
+
+  <div id="toast" class="toast">Saved!</div>
+
+  <script>
+    const STORAGE_KEY = 'hosmate_beta_listings_v1';
+
+    // Edit this array directly in GitHub to publish default updates for all users
+    const DEFAULT_LISTINGS = [
+      {
+        id: 'auto-1',
+        name: 'Sample Auto — Gate Stand',
+        category: 'Auto / Cab',
+        phone: '9800000001',
+        location: 'College Main Gate, Mulavoor',
+        hours: '6:30 AM – 10:30 PM',
+        status: 'Available',
+        note: 'Replace with real driver number after consent.',
+        verified: true
+      },
+      {
+        id: 'pharm-1',
+        name: 'Sample Medicals (24/7 Check)',
+        category: 'Pharmacy',
+        phone: '9800000002',
+        location: 'Mulavoor Town Junction',
+        hours: '8:00 AM – 11:00 PM',
+        status: 'Available',
+        note: 'Message on WhatsApp to confirm medicine stock before walking over.',
+        verified: true
+      },
+      {
+        id: 'bake-1',
+        name: 'Sample Bakery & Tea Corner',
+        category: 'Bakery / Tea',
+        phone: '9800000003',
+        location: 'Near Hostel Road',
+        hours: '7:00 AM – 9:30 PM',
+        status: 'Available',
+        note: 'Snacks, lime juice, evening tea & puffs.',
+        verified: false
+      },
+      {
+        id: 'ess-1',
+        name: 'Sample Mini Mart & Essentials',
+        category: 'Essentials',
+        phone: '9800000004',
+        location: 'Opp. Bus Stop, Mulavoor',
+        hours: '8:00 AM – 9:00 PM',
+        status: 'Off Duty',
+        note: 'Stationery, water cans, toiletries.',
+        verified: false
+      }
+    ];
+
+    let listings = loadListings();
+    let currentCategory = 'All';
+
+    function loadListings() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        return saved ? JSON.parse(saved) : [...DEFAULT_LISTINGS];
+      } catch {
+        return [...DEFAULT_LISTINGS];
+      }
+    }
+
+    function persist() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(listings));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + tab).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      renderAll();
+    }
+
+    function setCategory(cat, btn) {
+      currentCategory = cat;
+      document.querySelectorAll('#category-pills .pill').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      renderDirectory();
+    }
+
+    function buildWhatsAppUrl(item) {
+      const clean = item.phone.replace(/\D/g, '');
+      const num = clean.length === 10 ? '91' + clean : clean;
+      const text = item.category === 'Pharmacy'
+        ? `Hi ${item.name}, I found you on Hosmate. I want to check medicine availability before visiting your shop.`
+        : `Hi ${item.name}, I found your contact on Hosmate.`;
+      return `https://wa.me/${num}?text=${encodeURIComponent(text)}`;
+    }
+
+    function cardHTML(item, manageMode = false) {
+      const statusBadge = item.status === 'Available'
+        ? `<span class="badge badge-open">● ${item.status}</span>`
+        : `<span class="badge badge-off">● ${item.status}</span>`;
+      const verifiedBadge = item.verified
+        ? `<span class="badge-verified">${item.category === 'Pharmacy' ? 'Verified Pharmacy ✓' : 'Verified ✓'}</span>`
+        : '';
+      const waLabel = item.category === 'Pharmacy' ? 'Send Rx on WhatsApp' : 'WhatsApp';
+      const rxHelper = item.category === 'Pharmacy' && !manageMode
+        ? `<div class="rx-note">Note: Share prescriptions directly with the pharmacy at your own discretion. Always carry the original prescription when buying.</div>`
+        : '';
+
+      const actions = manageMode
+        ? `
+          <button class="btn btn-mint" onclick="editListing('${item.id}')">Edit</button>
+          <button class="btn btn-outline" onclick="toggleStatus('${item.id}')">Toggle Status</button>
+          <button class="btn btn-danger" onclick="deleteListing('${item.id}')">Delete</button>
+        `
+        : `
+          <a class="btn btn-forest" href="tel:${item.phone}">📞 Call</a>
+          <a class="btn btn-mint" href="${buildWhatsAppUrl(item)}" target="_blank" rel="noopener">💬 ${waLabel}</a>
+        `;
+
+      return `
+        <div class="card">
+          <div class="card-top">
+            <div>
+              <div class="card-title">${escapeHTML(item.name)} ${verifiedBadge}</div>
+              <div class="card-sub">${escapeHTML(item.category)} • ${escapeHTML(item.location || 'Nearby')}</div>
+            </div>
+            ${statusBadge}
+          </div>
+          <div class="card-meta">
+            <span>🕒 ${escapeHTML(item.hours || 'Call to confirm')}</span>
+            <span>📱 ${escapeHTML(item.phone)}</span>
+          </div>
+          ${item.note ? `<div class="card-sub" style="margin-bottom:10px;">${escapeHTML(item.note)}</div>` : ''}
+          <div class="card-actions">${actions}</div>
+          ${rxHelper}
+        </div>
+      `;
+    }
+
+    function escapeHTML(str = '') {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&','<':'<','>':'>','"':'"',"'":''' }[m]));
+    }
+
+    function renderHome() {
+      document.getElementById('stat-total').textContent = listings.length;
+      document.getElementById('stat-open').textContent = listings.filter(i => i.status === 'Available').length;
+      document.getElementById('stat-pharm').textContent = listings.filter(i => i.category === 'Pharmacy' && i.verified).length;
+      document.getElementById('home-featured').innerHTML = listings.slice(0, 3).map(i => cardHTML(i)).join('');
+    }
+
+    function renderDirectory() {
+      const q = (document.getElementById('search-input').value || '').toLowerCase();
+      const filtered = listings.filter(i => {
+        const matchCat = currentCategory === 'All' || i.category === currentCategory;
+        const matchQ = !q || `${i.name} ${i.category} ${i.location} ${i.note}`.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+      document.getElementById('directory-list').innerHTML = filtered.length
+        ? filtered.map(i => cardHTML(i)).join('')
+        : `<div class="card" style="text-align:center;color:var(--muted);">No matching listings found.</div>`;
+    }
+
+    function renderTimings() {
+      const sorted = [...listings].sort((a, b) => (a.status === 'Available' ? -1 : 1));
+      document.getElementById('timings-list').innerHTML = sorted.map(i => cardHTML(i)).join('');
+    }
+
+    function renderManage() {
+      document.getElementById('manage-list').innerHTML = listings.map(i => cardHTML(i, true)).join('');
+    }
+
+    function renderAll() {
+      renderHome();
+      renderDirectory();
+      renderTimings();
+      renderManage();
+    }
+
+    function saveListing(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-id').value;
+      const item = {
+        id: id || 'item-' + Date.now(),
+        name: document.getElementById('f-name').value.trim(),
+        category: document.getElementById('f-category').value,
+        phone: document.getElementById('f-phone').value.trim(),
+        status: document.getElementById('f-status').value,
+        location: document.getElementById('f-location').value.trim(),
+        hours: document.getElementById('f-hours').value.trim(),
+        note: document.getElementById('f-note').value.trim(),
+        verified: document.getElementById('f-verified').checked
+      };
+      if (id) {
+        listings = listings.map(x => x.id === id ? item : x);
+        showToast('Listing updated');
+      } else {
+        listings.unshift(item);
+        showToast('Listing added');
+      }
+      persist();
+      resetForm();
+      renderAll();
+    }
+
+    function editListing(id) {
+      const item = listings.find(x => x.id === id);
+      if (!item) return;
+      document.getElementById('form-title').textContent = 'Edit Listing';
+      document.getElementById('edit-id').value = item.id;
+      document.getElementById('f-name').value = item.name;
+      document.getElementById('f-category').value = item.category;
+      document.getElementById('f-phone').value = item.phone;
+      document.getElementById('f-status').value = item.status;
+      document.getElementById('f-location').value = item.location || '';
+      document.getElementById('f-hours').value = item.hours || '';
+      document.getElementById('f-note').value = item.note || '';
+      document.getElementById('f-verified').checked = !!item.verified;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toggleStatus(id) {
+      listings = listings.map(x => x.id === id ? { ...x, status: x.status === 'Available' ? 'Off Duty' : 'Available' } : x);
+      persist();
+      renderAll();
+      showToast('Status updated');
+    }
+
+    function deleteListing(id) {
+      listings = listings.filter(x => x.id !== id);
+      persist();
+      renderAll();
+      showToast('Listing removed');
+    }
+
+    function resetForm() {
+      document.getElementById('listing-form').reset();
+      document.getElementById('edit-id').value = '';
+      document.getElementById('form-title').textContent = 'Add New Listing';
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(listings, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'hosmate-listings.json';
+      a.click();
+      showToast('JSON exported');
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed)) {
+            listings = parsed;
+            persist();
+            renderAll();
+            showToast('JSON imported');
+          }
+        } catch {
+          showToast('Invalid JSON file');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetDefaults() {
+      listings = [...DEFAULT_LISTINGS];
+      persist();
+      renderAll();
+      showToast('Reset to defaults');
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
