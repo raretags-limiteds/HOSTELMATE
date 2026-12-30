@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hosmate — Local Campus & Hostel Directory (Beta)</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #F2F4F3;
@@ -194,6 +195,18 @@
     <section id="view-manage" class="view">
       <div class="card" style="margin-bottom: 14px;">
         <h3 style="font-size:15px; margin-bottom:10px;" id="form-title">Add New Listing</h3>
+        <div id="auth-box" style="margin-bottom: 16px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px;">
+  <div id="auth-logged-out">
+    <input id="auth-email" type="email" placeholder="Driver / Shop email" style="margin-bottom:8px; width:100%;" />
+    <input id="auth-password" type="password" placeholder="Password" style="margin-bottom:8px; width:100%;" />
+    <button type="button" onclick="signInUser()">Sign In</button>
+    <button type="button" onclick="signUpUser()">Sign Up</button>
+  </div>
+  <div id="auth-logged-in" style="display:none;">
+    <span id="auth-user-email"></span>
+    <button type="button" onclick="signOutUser()">Sign Out</button>
+  </div>
+</div>
         <form id="listing-form" class="form-grid" onsubmit="saveListing(event)">
           <input type="hidden" id="edit-id" />
           <div class="form-row">
@@ -281,6 +294,50 @@
   <div id="toast" class="toast">Saved!</div>
 
   <script>
+    const SUPABASE_URL = 'https://umqxeejkybcwwzucocol.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_R6RTP1OS5kH0puIDg6KE3g_TU8MvA8m';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+async function signUpUser() {
+  const email = document.getElementById('auth-email').value.trim();
+  const password = document.getElementById('auth-password').value;
+  const { error } = await sb.auth.signUp({ email, password });
+  alert(error ? error.message : 'Check your email (or sign in if confirm is off)!');
+}
+
+async function signInUser() {
+  const email = document.getElementById('auth-email').value.trim();
+  const password = document.getElementById('auth-password').value;
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  alert(error ? error.message : 'Logged in!');
+  refreshAuthUI();
+}
+
+async function signOutUser() {
+  await sb.auth.signOut();
+  refreshAuthUI();
+}
+
+async function refreshAuthUI() {
+  const { data: { user } } = await sb.auth.getUser();
+  document.getElementById('auth-logged-out').style.display = user ? 'none' : 'block';
+  document.getElementById('auth-logged-in').style.display = user ? 'block' : 'none';
+  if (user) document.getElementById('auth-user-email').textContent = `Signed in: ${user.email}`;
+}
+
+async function fetchListingsFromCloud() {
+  const { data, error } = await sb
+    .from('listings')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (!error && data) {
+    listings = data;
+    renderAll();
+  }
+}
+
+refreshAuthUI();
+fetchListingsFromCloud();
     const STORAGE_KEY = 'hosmate_beta_listings_v1';
 
     // Edit this array directly in GitHub to publish default updates for all users
@@ -420,9 +477,9 @@
       `;
     }
 
-    function escapeHTML(str = '') {
-      return str.replace(/[&<>"']/g, m => ({ '&':'&','<':'<','>':'>','"':'"',"'":''' }[m]));
-    }
+  function escapeHTML(str = '') {
+  return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
 
     function renderHome() {
       document.getElementById('stat-total').textContent = listings.length;
@@ -459,31 +516,33 @@
       renderManage();
     }
 
-    function saveListing(e) {
-      e.preventDefault();
-      const id = document.getElementById('edit-id').value;
-      const item = {
-        id: id || 'item-' + Date.now(),
-        name: document.getElementById('f-name').value.trim(),
-        category: document.getElementById('f-category').value,
-        phone: document.getElementById('f-phone').value.trim(),
-        status: document.getElementById('f-status').value,
-        location: document.getElementById('f-location').value.trim(),
-        hours: document.getElementById('f-hours').value.trim(),
-        note: document.getElementById('f-note').value.trim(),
-        verified: document.getElementById('f-verified').checked
-      };
-      if (id) {
-        listings = listings.map(x => x.id === id ? item : x);
-        showToast('Listing updated');
-      } else {
-        listings.unshift(item);
-        showToast('Listing added');
-      }
-      persist();
-      resetForm();
-      renderAll();
-    }
+    async function saveListing(e) {
+  e.preventDefault();
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return showToast('Sign in first to save a listing');
+
+  const id = document.getElementById('edit-id').value;
+  const payload = {
+    name: document.getElementById('f-name').value.trim(),
+    category: document.getElementById('f-category').value,
+    phone: document.getElementById('f-phone').value.trim(),
+    status: document.getElementById('f-status').value,
+    location: document.getElementById('f-location').value.trim(),
+    hours: document.getElementById('f-hours').value.trim(),
+    note: document.getElementById('f-note').value.trim(),
+    verified: document.getElementById('f-verified').checked
+  };
+
+  const { error } = id
+    ? await sb.from('listings').update(payload).eq('id', id)
+    : await sb.from('listings').insert(payload);
+
+  if (error) return showToast(error.message);
+
+  showToast(id ? 'Listing updated' : 'Listing added');
+  resetForm();
+  await fetchListingsFromCloud();
+}
 
     function editListing(id) {
       const item = listings.find(x => x.id === id);
